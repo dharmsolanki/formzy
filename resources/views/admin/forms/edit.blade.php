@@ -223,7 +223,8 @@
                                  @dragstart="onDragStart($event, index)"
                                  @dragover="if (dragFrom !== null) { $event.preventDefault(); dragOver = index; }"
                                  @drop="onDrop($event, index)"
-                                 @dragend="onDragEnd()">
+                                 @dragend="onDragEnd()"
+                                 @dblclick="onCardDblClick($event, field)">
 
                                 <div class="flex items-center justify-between mb-3">
                                     <div class="flex items-center gap-2">
@@ -243,10 +244,16 @@
                                               x-text="field.answered + ' answer(s)'"></span>
 
                                         <button type="button" @click="toggle(field)" x-show="!field.is_system"
-                                                class="text-indigo-600 hover:underline text-sm" x-text="field.open ? 'Close' : 'Edit'"></button>
+                                                :title="field.open ? 'Close field' : 'Edit field'" :aria-label="field.open ? 'Close field' : 'Edit field'"
+                                                class="text-gray-500 hover:text-indigo-600">
+                                            <svg x-show="!field.open" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+                                            <svg x-show="field.open" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                                        </button>
 
                                         <button type="button" @click="removeField(index)" x-show="!field.is_system"
-                                                class="text-red-600 hover:underline text-sm">Remove</button>
+                                                title="Remove field" aria-label="Remove field" class="text-red-500 hover:text-red-700">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                                        </button>
                                     </div>
                                 </div>
 
@@ -374,9 +381,9 @@
                         </template>
                     </div>
 
-                    <button type="button" @click="addField()"
+                    <button type="button" @click="addField()" title="Add field" aria-label="Add field"
                             class="mt-4 inline-flex items-center px-4 py-2 border border-dashed border-gray-300 rounded-md text-sm text-gray-700 hover:bg-gray-50">
-                        + Add Field
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
                     </button>
                 </x-card>
 
@@ -422,6 +429,15 @@
                         }
                     }
                     field.open = !field.open;
+                },
+
+                // Double click on an empty part of the card opens or closes it
+                onCardDblClick(e, field) {
+                    if (field.is_system || e.target.closest('input, textarea, select, button, label, a')) {
+                        return;
+                    }
+                    window.getSelection().removeAllRanges();
+                    this.toggle(field);
                 },
 
                 // Drag and drop order (a drag starts only from the handle)

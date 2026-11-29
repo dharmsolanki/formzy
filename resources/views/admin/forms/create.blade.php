@@ -149,16 +149,48 @@
                     <div class="space-y-3">
                         <template x-for="(field, index) in fields" :key="index">
                             <div class="border rounded-lg p-4"
-                                 :class="field.is_system ? 'border-indigo-200 bg-indigo-50' : 'border-gray-200 bg-gray-50'">
+                                 :class="[
+                                     field.is_system ? 'border-indigo-200 bg-indigo-50' : 'border-gray-200 bg-gray-50',
+                                     dragFrom !== null && dragOver === index && dragFrom !== index ? 'ring-2 ring-indigo-400' : '',
+                                     dragFrom === index ? 'opacity-50' : ''
+                                 ]"
+                                 :draggable="dragReady === index ? 'true' : 'false'"
+                                 @dragstart="onDragStart($event, index)"
+                                 @dragover="if (dragFrom !== null) { $event.preventDefault(); dragOver = index; }"
+                                 @drop="onDrop($event, index)"
+                                 @dragend="onDragEnd()"
+                                 @dblclick="onCardDblClick($event, field)">
 
                                 <div class="flex items-center justify-between mb-3">
-                                    <span class="text-xs font-semibold uppercase text-gray-500" x-text="'Field ' + (index + 1)"></span>
+                                    <div class="flex items-center gap-2">
+                                        <span style="cursor: pointer; user-select: none;"
+                                              class="text-gray-400 hover:text-gray-600 text-lg leading-none"
+                                              title="Drag to reorder"
+                                              @mousedown="dragReady = index"
+                                              @mouseup.window="dragReady = null">⠿</span>
+                                        <span class="text-xs font-semibold uppercase text-gray-500" x-text="'Field ' + (index + 1)"></span>
+                                    </div>
 
                                     <span x-show="field.is_system"
                                           class="text-xs font-medium text-indigo-700 bg-indigo-100 rounded-full px-2 py-0.5">Fixed field</span>
 
+                                    <button type="button" @click="toggle(field)" x-show="!field.is_system"
+                                            :title="field.open ? 'Close field' : 'Edit field'" :aria-label="field.open ? 'Close field' : 'Edit field'"
+                                            style="margin-left: auto; margin-right: 12px;" class="text-gray-500 hover:text-indigo-600">
+                                        <svg x-show="!field.open" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+                                        <svg x-show="field.open" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                                    </button>
+
                                     <button type="button" @click="removeField(index)" x-show="!field.is_system"
-                                            class="text-red-600 hover:underline text-sm">Remove</button>
+                                            title="Remove field" aria-label="Remove field" class="text-red-500 hover:text-red-700">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                                    </button>
+                                </div>
+
+                                {{-- Short summary while the settings are closed --}}
+                                <div x-show="!field.is_system && !field.open" class="text-sm text-gray-700">
+                                    <span class="font-medium" x-text="field.label"></span>
+                                    <span class="text-gray-500" x-text="'· ' + typeName(field.type) + (field.is_required ? ' · Required' : '') + (field.is_readonly ? ' · Read-only' : '')"></span>
                                 </div>
 
                                 {{-- System field: only the key is sent --}}
@@ -184,7 +216,7 @@
 
                                 {{-- Custom field --}}
                                 <template x-if="!field.is_system">
-                                    <div>
+                                    <div x-show="field.open">
                                         <input type="hidden" :name="'fields['+index+'][key]'" :value="field.key">
 
                                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
@@ -261,9 +293,9 @@
                         </template>
                     </div>
 
-                    <button type="button" @click="addField()"
+                    <button type="button" @click="addField()" title="Add field" aria-label="Add field"
                             class="mt-4 inline-flex items-center px-4 py-2 border border-dashed border-gray-300 rounded-md text-sm text-gray-700 hover:bg-gray-50">
-                        + Add Field
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
                     </button>
                 </x-card>
 
@@ -281,6 +313,72 @@
                 amountType: @json(old('amount_type', 'fixed')),
                 fields: @json($initialFields),
                 errors: @json($fieldErrors),
+
+                // Fields being built start open; Close tidies the list
+                init() {
+                    this.fields.forEach((f) => {
+                        f.open = !f.is_system;
+                    });
+                },
+
+                typeName(type) {
+                    return { text: 'Text', email: 'Email', number: 'Number', dropdown: 'Dropdown', radio: 'Radio', checkbox: 'Checkbox' }[type] || type;
+                },
+
+                toggle(field) {
+                    if (field.open && field.label.trim() === '') {
+                        alert('Enter the field label before closing this field.');
+                        return;
+                    }
+                    field.open = !field.open;
+                },
+
+                // Double click on an empty part of the card opens or closes it
+                onCardDblClick(e, field) {
+                    if (field.is_system || e.target.closest('input, textarea, select, button, label, a')) {
+                        return;
+                    }
+                    window.getSelection().removeAllRanges();
+                    this.toggle(field);
+                },
+
+                // Drag and drop order (a drag starts only from the handle)
+                dragReady: null,
+                dragFrom: null,
+                dragOver: null,
+
+                onDragStart(e, index) {
+                    if (this.dragReady !== index) {
+                        e.preventDefault();
+                        return;
+                    }
+                    this.dragFrom = index;
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', String(index));
+                },
+
+                onDrop(e, to) {
+                    if (this.dragFrom === null) {
+                        return;
+                    }
+                    e.preventDefault();
+                    this.moveField(this.dragFrom, to);
+                    this.onDragEnd();
+                },
+
+                onDragEnd() {
+                    this.dragReady = null;
+                    this.dragFrom = null;
+                    this.dragOver = null;
+                },
+
+                moveField(from, to) {
+                    if (from === null || from === to) {
+                        return;
+                    }
+                    const item = this.fields.splice(from, 1)[0];
+                    this.fields.splice(to, 0, item);
+                },
 
                 // Server errors are numbered among custom fields only
                 customIndex(index) {
@@ -307,7 +405,7 @@
                     this.fields.push({
                         key: '', is_system: false, label: '', type: 'text',
                         options: '', default_value: '', placeholder: '', help_text: '',
-                        is_required: false, is_readonly: false,
+                        is_required: false, is_readonly: false, open: true,
                     });
                 },
 
