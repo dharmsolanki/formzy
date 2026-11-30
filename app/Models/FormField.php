@@ -25,6 +25,7 @@ class FormField extends Model
         'help_text',
         'is_required',
         'is_readonly',
+        'width',
         'order',
         'archived_at',
     ];

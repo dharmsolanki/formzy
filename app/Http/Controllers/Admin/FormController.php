@@ -410,6 +410,7 @@ class FormController extends Controller
                 'help_text' => trim((string) ($row['help_text'] ?? '')),
                 'is_required' => isset($row['is_required']),
                 'is_readonly' => isset($row['is_readonly']),
+                'width' => (string) ($row['width'] ?? 'full'),
                 'label_change' => in_array($choice, ['wording', 'new'], true) ? $choice : null,
             ];
         }
@@ -422,6 +423,7 @@ class FormController extends Controller
         $validator = Validator::make(['fields' => $custom], [
             'fields.*.label' => ['required', 'string', 'max:255'],
             'fields.*.type' => ['required', 'in:text,email,number,dropdown,radio,checkbox'],
+            'fields.*.width' => ['required', 'in:full,half'],
             'fields.*.options' => ['nullable', 'string', 'max:2000'],
             'fields.*.default_value' => ['nullable', 'string', 'max:1000'],
             'fields.*.placeholder' => ['nullable', 'string', 'max:100'],
@@ -429,6 +431,7 @@ class FormController extends Controller
         ], [], [
             'fields.*.label' => 'field label',
             'fields.*.type' => 'field type',
+            'fields.*.width' => 'field width',
             'fields.*.options' => 'field options',
             'fields.*.default_value' => 'default value',
             'fields.*.placeholder' => 'placeholder',
@@ -557,7 +560,10 @@ class FormController extends Controller
                 $field = $existing->get($row['key']);
 
                 if ($field) {
-                    $field->update(['order' => $index]);
+                    $field->update([
+                        'order' => $index,
+                        'width' => $row['width'] === 'half' ? 'half' : 'full',
+                    ]);
                     $keptIds[] = $field->id;
                 }
 
@@ -577,6 +583,7 @@ class FormController extends Controller
                 'help_text' => $row['help_text'] !== '' ? $row['help_text'] : null,
                 'is_required' => $row['is_required'],
                 'is_readonly' => $row['is_readonly'],
+                'width' => $row['width'],
                 'order' => $index,
             ];
 
@@ -607,7 +614,8 @@ class FormController extends Controller
                     if (($field->default_value ?? null) !== $data['default_value']
                         || ($field->placeholder ?? null) !== $data['placeholder']
                         || ($field->help_text ?? null) !== $data['help_text']
-                        || (bool) $field->is_readonly !== $data['is_readonly']) {
+                        || (bool) $field->is_readonly !== $data['is_readonly']
+                        || $field->width !== $data['width']) {
                         $changes[] = 'changed settings of "' . $row['label'] . '"';
                     }
 
@@ -737,7 +745,7 @@ class FormController extends Controller
                 ->whereNull('archived_at')
                 ->orderBy('order')
                 ->orderBy('id')
-                ->get(['key', 'label', 'type', 'options', 'default_value', 'placeholder', 'help_text', 'is_required', 'is_readonly'])
+                ->get(['key', 'label', 'type', 'options', 'default_value', 'placeholder', 'help_text', 'is_required', 'is_readonly', 'width'])
                 ->toArray()
         ));
     }

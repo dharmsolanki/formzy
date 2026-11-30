@@ -37,6 +37,7 @@
                     'help_text' => $isSystem ? '' : ($f['help_text'] ?? ''),
                     'is_required' => $isSystem ? true : isset($f['is_required']),
                     'is_readonly' => $isSystem ? false : isset($f['is_readonly']),
+                    'width' => ($f['width'] ?? 'full') === 'half' ? 'half' : 'full',
                     'original_label' => $saved ? $saved->label : '',
                     'original_type' => $saved ? $saved->type : '',
                     'answered' => $saved ? (int) ($answered[$key] ?? 0) : 0,
@@ -56,6 +57,7 @@
                     'help_text' => (string) ($f->help_text ?? ''),
                     'is_required' => (bool) $f->is_required,
                     'is_readonly' => (bool) $f->is_readonly,
+                    'width' => $f->width === 'half' ? 'half' : 'full',
                     'original_label' => $f->label,
                     'original_type' => $f->type,
                     'answered' => (int) ($answered[(string) $f->key] ?? 0),
@@ -260,13 +262,29 @@
                                 {{-- Short summary while the settings are closed --}}
                                 <div x-show="!field.is_system && !field.open" class="text-sm text-gray-700">
                                     <span class="font-medium" x-text="field.label"></span>
-                                    <span class="text-gray-500" x-text="'· ' + typeName(field.type) + (field.is_required ? ' · Required' : '') + (field.is_readonly ? ' · Read-only' : '')"></span>
+                                    <span class="text-gray-500" x-text="'· ' + typeName(field.type) + (field.is_required ? ' · Required' : '') + (field.is_readonly ? ' · Read-only' : '') + (field.width === 'half' ? ' · Half width' : '')"></span>
                                 </div>
 
                                 {{-- System field: only the key is sent --}}
                                 <template x-if="field.is_system">
                                     <div>
                                         <input type="hidden" :name="'fields['+index+'][key]'" :value="field.key">
+                                        <input type="hidden" :name="'fields['+index+'][width]'" :value="field.width">
+
+                                        <div class="flex items-center gap-2 mb-3">
+                                            <span class="text-xs text-gray-500">Width</span>
+                                            <button type="button" @click="field.width = 'full'" title="Full width" aria-label="Full width"
+                                                    style="padding: 4px; border-radius: 6px;"
+                                                    :class="field.width !== 'half' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-400 hover:text-gray-600'">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="7" width="18" height="10" rx="2" fill="currentColor"/></svg>
+                                            </button>
+                                            <button type="button" @click="field.width = 'half'" title="Half width" aria-label="Half width"
+                                                    style="padding: 4px; border-radius: 6px;"
+                                                    :class="field.width === 'half' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-400 hover:text-gray-600'">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="7" width="18" height="10" rx="2"/><rect x="3" y="7" width="9" height="10" rx="2" fill="currentColor"/></svg>
+                                            </button>
+                                        </div>
+
                                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
                                             <div>
                                                 <div class="text-gray-500 text-xs">Label</div>
@@ -288,6 +306,21 @@
                                 <template x-if="!field.is_system">
                                     <div x-show="field.open">
                                         <input type="hidden" :name="'fields['+index+'][key]'" :value="field.key">
+                                        <input type="hidden" :name="'fields['+index+'][width]'" :value="field.width">
+
+                                        <div class="flex items-center gap-2 mb-3">
+                                            <span class="text-xs text-gray-500">Width</span>
+                                            <button type="button" @click="field.width = 'full'" title="Full width" aria-label="Full width"
+                                                    style="padding: 4px; border-radius: 6px;"
+                                                    :class="field.width !== 'half' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-400 hover:text-gray-600'">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="7" width="18" height="10" rx="2" fill="currentColor"/></svg>
+                                            </button>
+                                            <button type="button" @click="field.width = 'half'" title="Half width" aria-label="Half width"
+                                                    style="padding: 4px; border-radius: 6px;"
+                                                    :class="field.width === 'half' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-400 hover:text-gray-600'">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="7" width="18" height="10" rx="2"/><rect x="3" y="7" width="9" height="10" rx="2" fill="currentColor"/></svg>
+                                            </button>
+                                        </div>
 
                                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
                                             <div>
@@ -406,6 +439,7 @@
                 init() {
                     let custom = 0;
                     this.fields.forEach((f) => {
+                        f.width = f.width || 'full';
                         f.open = !f.is_system && (!f.key || !!this.errors[custom]);
                         if (!f.is_system) {
                             custom++;
@@ -509,7 +543,7 @@
                     this.fields.push({
                         key: '', is_system: false, label: '', type: 'text',
                         options: '', default_value: '', placeholder: '', help_text: '',
-                        is_required: false, is_readonly: false,
+                        is_required: false, is_readonly: false, width: 'full',
                         original_label: '', original_type: '', answered: 0, label_change: '', open: true,
                     });
                 },

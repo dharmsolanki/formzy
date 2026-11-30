@@ -39,6 +39,7 @@
                 @csrf
                 <input type="hidden" name="fields_version" value="{{ $form->fields_version }}">
 
+                <div class="form-fields">
                 @foreach ($form->fields as $field)
                     @php
                         $name = 'fields.' . $field->key;
@@ -46,12 +47,13 @@
                         $isSystem = (bool) $field->is_system;
                         $locked = ! $isSystem && $field->is_readonly;
                         $default = (string) ($field->default_value ?? '');
+                        $isHalf = $field->width === 'half';
 
                         // Value to show: what the customer typed, otherwise the admin's default
                         $value = $hasOld ? old($name) : ($isSystem ? null : $default);
                     @endphp
 
-                    <div class="mb-4">
+                    <div class="mb-4 {{ $isHalf ? '' : 'field-full' }}">
                         <label class="block text-sm font-medium text-gray-700 mb-1">
                             {{ $field->label }}
                             @if ($field->is_required)
@@ -128,6 +130,7 @@
                         @enderror
                     </div>
                 @endforeach
+                </div>
 
                 <div class="mt-6 pt-4 border-t border-gray-100">
                     @if ($form->amount_type === 'fixed')
@@ -155,6 +158,16 @@
             </form>
         </div>
     </x-card>
+
+    <style>
+        /* Two columns on wider screens: half fields take one column, the rest take both */
+        .form-fields { display: grid; grid-template-columns: 1fr; column-gap: 1rem; }
+        .form-fields > div { min-width: 0; }
+        @media (min-width: 640px) {
+            .form-fields { grid-template-columns: 1fr 1fr; }
+            .form-fields > .field-full { grid-column: span 2; }
+        }
+    </style>
 
     <script>
         // If the customer comes back with the browser Back button, make the button usable again
